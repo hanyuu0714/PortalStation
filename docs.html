@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>文档浏览</title>
+
+    <!-- 首屏主题：在 body 渲染前定好暗色，避免白闪 -->
+    <script src="setting.js"></script>
+    <script>
+        const initialStyle = (window.NAV_SETTING || {}).style;
+        if (initialStyle === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+        }
+    </script>
+
+    <link rel="stylesheet" href="style-base.css">
+    <link rel="stylesheet" href="lib/katex/katex.min.css">
+    <style>
+        /* 本页专属布局；配色与卡片毛玻璃继承 style-base.css */
+
+        /* 页头：与导航页一致，左右两端对齐 */
+        .header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: var(--space-m);
+            flex-wrap: wrap;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: var(--fs-s);
+        }
+
+        /* 左右 3:7 */
+        .layout {
+            display: grid;
+            grid-template-columns: 3fr 7fr;
+            gap: var(--space-m);
+            align-items: start;
+        }
+
+        /* 左侧：文档列表 + 大纲，滚动时跟随 */
+        .sidebar {
+            position: sticky;
+            top: var(--space-m);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-m);
+        }
+
+        .side-title {
+            font-size: var(--fs-s);
+            color: var(--muted);
+            margin-bottom: var(--space-s);
+        }
+
+        .doc-item,
+        .outline-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 6px 10px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text);
+            font-size: var(--fs-s);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .doc-item:hover,
+        .outline-item:hover {
+            background: var(--bg);
+            color: var(--theme);
+        }
+
+        .doc-item.active {
+            background: var(--bg);
+            color: var(--theme);
+            font-weight: 600;
+        }
+
+        .outline-item.lv2 { padding-left: 22px; }
+        .outline-item.lv3 { padding-left: 36px; }
+
+        /* 右侧正文 */
+        .content {
+            min-height: 300px;
+            overflow-wrap: anywhere;
+        }
+
+        .content h1,
+        .content h2,
+        .content h3 { margin-top: var(--space-m); scroll-margin-top: var(--space-l); }
+        .content h1 { font-size: var(--fs-2xl); }
+        .content h2 { font-size: var(--fs-xl); }
+        .content h3 { font-size: var(--fs-l); }
+
+        .content p { margin: var(--space-s) 0; }
+
+        .content ul,
+        .content ol { margin: var(--space-s) 0; padding-left: 24px; }
+
+        .content li { margin: 4px 0; }
+
+        .content a { color: var(--theme); }
+
+        .content strong { font-weight: 600; }
+
+        .content code {
+            background: var(--bg);
+            padding: 2px 5px;
+            border-radius: 5px;
+            font-size: 0.92em;
+        }
+
+        .content pre {
+            background: var(--bg);
+            padding: var(--space-m);
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: var(--space-s) 0;
+        }
+
+        .content pre code { background: transparent; padding: 0; }
+
+        /* mermaid 图表：代码块渲染成 SVG 后去掉 pre 的框 */
+        .content pre:has(> code.language-mermaid) { background: transparent; padding: 0; }
+        .content .mermaid svg { max-width: 100%; height: auto; }
+
+        .content blockquote {
+            border-left: 3px solid var(--theme);
+            padding-left: var(--space-m);
+            color: var(--muted);
+            margin: var(--space-s) 0;
+        }
+
+        .content hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: var(--space-m) 0;
+        }
+
+        /* marked 额外支持：表格、图片 */
+        .content table { border-collapse: collapse; margin: var(--space-s) 0; }
+        .content th,
+        .content td { border: 1px solid var(--border); padding: 6px 10px; }
+        .content img { max-width: 100%; }
+
+        .empty { color: var(--muted); }
+    </style>
+</head>
+
+<body>
+    <main>
+        <header class="card header">
+            <div>
+                <h1>文档浏览</h1>
+                <div class="subtitle" id="meta"></div>
+            </div>
+            <div class="actions">
+                <button id="themeBtn" class="btn btn-plain btn-inline">🌙 夜间</button>
+            </div>
+        </header>
+
+        <div class="layout">
+            <aside class="card sidebar">
+                <div>
+                    <div class="side-title">文档（按更新时间）</div>
+                    <div id="docList"></div>
+                </div>
+                <div>
+                    <div class="side-title">大纲</div>
+                    <div id="outline"></div>
+                </div>
+            </aside>
+            <article class="card content" id="content"></article>
+        </div>
+    </main>
+
+    <script src="storage/documents.js"></script>
+    <!-- 本地库（UMD，暴露全局变量），离线可用，无需联网 -->
+    <script src="lib/marked.umd.js"></script>
+    <script src="lib/mermaid8.js"></script>
+    <script src="lib/katex/katex.min.js"></script>
+    <script src="lib/katex/auto-render.min.js"></script>
+    <script>
+        const DEFAULT_SETTINGS = { style: 'light' };
+        const settings = { ...DEFAULT_SETTINGS, ...(window.NAV_SETTING || {}) };
+        const docs = window.NAV_DOCUMENTS || [];
+
+        // 主题：继承设置，不写回；按钮只切当前页
+        function applyTheme(style) {
+            const dark = style === 'dark';
+            document.documentElement.classList.toggle('dark', dark);
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            document.getElementById('themeBtn').textContent = dark ? '☀️ 日间' : '🌙 夜间';
+        }
+        applyTheme(settings.style);
+        let dark = settings.style === 'dark';
+        document.getElementById('themeBtn').addEventListener('click', () => {
+            dark = !dark;
+            applyTheme(dark ? 'dark' : 'light');
+        });
+
+        // ---------- Markdown 渲染（本地 marked + mermaid + KaTeX） ----------
+        // marked.parse 负责基础语法；这里做四处后处理：
+        // 1) mermaid 代码块 → SVG 图表
+        // 2) KaTeX 渲染 $...$ / $$...$$ 数学公式
+        // 3) 给前三级标题加锚点，供左侧大纲跳转
+        // 4) 链接统一新窗口打开
+        function renderMarkdown(src) {
+            const box = document.createElement('div');
+            box.innerHTML = marked.parse(src);
+
+            // mermaid：把 ```mermaid 代码块换成渲染后的 SVG
+            mermaid.initialize({ startOnLoad: false });
+            box.querySelectorAll('code.language-mermaid').forEach((code, i) => {
+                try {
+                    const svg = mermaid.render('mermaid-' + Date.now() + '-' + i, code.textContent);
+                    const holder = document.createElement('div');
+                    holder.className = 'mermaid';
+                    holder.innerHTML = svg;
+                    code.parentElement.replaceWith(holder);
+                } catch (e) {
+                    code.parentElement.title = 'mermaid 渲染失败：' + e.message;
+                }
+            });
+
+            // KaTeX：渲染行内 $...$ 与块级 $$...$$
+            renderMathInElement(box, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '$', right: '$', display: false }
+                ],
+                throwOnError: false
+            });
+
+            const headings = [];
+            box.querySelectorAll('h1, h2, h3').forEach(el => {
+                const id = 'sec-' + headings.length;
+                el.id = id;
+                headings.push({ level: Number(el.tagName[1]), text: el.textContent });
+            });
+            box.querySelectorAll('a').forEach(a => {
+                a.target = '_blank';
+                a.rel = 'noopener';
+            });
+
+            return { html: box.innerHTML, headings };
+        }
+
+        // ---------- 渲染文档列表 / 大纲 / 正文 ----------
+        let currentIndex = 0;
+
+        function renderDocList() {
+            document.getElementById('docList').innerHTML = docs.map((d, idx) =>
+                `<button class="doc-item${idx === currentIndex ? ' active' : ''}" data-index="${idx}">${d.name}</button>`
+            ).join('');
+            document.querySelectorAll('.doc-item').forEach(btn => {
+                btn.addEventListener('click', () => selectDoc(Number(btn.dataset.index)));
+            });
+        }
+
+        function renderOutline(headings) {
+            document.getElementById('outline').innerHTML = headings.map((h, idx) =>
+                `<button class="outline-item lv${h.level}" data-idx="${idx}">${h.text}</button>`
+            ).join('');
+            document.querySelectorAll('.outline-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const el = document.getElementById('sec-' + btn.dataset.idx);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            });
+        }
+
+        function selectDoc(idx) {
+            currentIndex = idx;
+            const doc = docs[idx];
+            const { html, headings } = renderMarkdown(doc.content);
+            document.getElementById('content').innerHTML = html;
+            renderDocList();
+            renderOutline(headings);
+        }
+
+        // ---------- 启动 ----------
+        if (!docs.length) {
+            document.getElementById('meta').textContent = '暂无文档';
+            document.getElementById('content').innerHTML = '<p class="empty">documents 文件夹里没有 Markdown 文档。</p>';
+        } else {
+            const count = docs.length;
+            document.getElementById('meta').textContent = `共 ${count} 篇 · 按更新时间排列`;
+            selectDoc(0); // 默认打开最新的一篇
+        }
+    </script>
+</body>
+
+</html>

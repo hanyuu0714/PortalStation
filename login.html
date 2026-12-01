@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录 · PortalStation</title>
+
+    <!-- 首屏主题：在 body 渲染前定好暗色，避免白闪 -->
+    <script src="setting.js"></script>
+    <script>
+        const initialStyle = (window.NAV_SETTING || {}).style;
+        if (initialStyle === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+        }
+    </script>
+
+    <link rel="stylesheet" href="style-base.css">
+    <style>
+        /* 本页专属：只负责把登录卡片放到屏幕正中，其余沿用 style-base.css */
+
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login {
+            width: min(100%, 360px);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-m);
+            text-align: center;
+        }
+
+        .login form {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-s);
+        }
+
+        .error {
+            min-height: 1em;
+            color: var(--fail);
+            font-size: var(--fs-s);
+        }
+    </style>
+</head>
+
+<body>
+    <main class="card login">
+        <h1>PortalStation</h1>
+        <form id="loginForm">
+            <input id="password" type="password" placeholder="请输入密码" autocomplete="current-password" autofocus>
+            <button type="submit" class="btn">登录</button>
+            <div id="error" class="error"></div>
+        </form>
+    </main>
+
+    <script>
+        const settings = window.NAV_SETTING || {};
+
+        const form = document.getElementById('loginForm');
+        const input = document.getElementById('password');
+        const error = document.getElementById('error');
+
+        input.addEventListener('input', () => {
+            error.textContent = '';
+        });
+
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const expected = String(settings.password ?? '');
+
+            // 用 URL 参数标记已登录，避免写入 localStorage / sessionStorage
+            if (expected !== '' && input.value === expected) {
+                location.replace('main.html?auth=1');
+            } else {
+                error.textContent = '密码错误';
+                input.select();
+            }
+        });
+    </script>
+</body>
+
+</html>

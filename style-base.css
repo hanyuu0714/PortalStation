@@ -1,0 +1,332 @@
+/* ============================================================
+   style-base.css — 通用样式框架
+
+   用法：<link rel="stylesheet" href="style-base.css">
+
+   【分层约定：写新页面时照这个放】
+     放进本文件（跨页面通用的）：
+       · 设计变量：颜色 / 字号 / 间距 / 圆角
+       · 重置与排版：* / body / h1~h3
+       · 基础元素：.card / input / button / 按钮组 .actions
+       · 主题切换 + 全站卡片毛玻璃
+     留在各页面 html（与页面结构或数据绑定的）：
+       · 页面专属布局：页头 .header、搜索行 .search、书签网格等
+       · 页面专属组件：链接标签 .link、日期 .subtitle 等
+     判断标准：不看"这页用不用"，看"是不是跨页面不变"。
+     拿不准就先留 html —— 加进 base 容易，从 base 删会牵连所有页面。
+
+   【配色两层，改色只改第一层】
+     1. 色板层：--bg-light / --card-dark 等，存放具体颜色值
+     2. 语义层：--bg / --card / --text 等，组件只引用这一层
+   语义层在 :root 里指向亮色板，在 html.dark 里指向暗色板，
+   所以切换主题只需要给 body 加/去掉 .dark，组件规则一行都不用改。
+   ============================================================ */
+
+:root {
+    /* ------------------------------------------------------------
+       1) 色板层 · 亮色
+       ------------------------------------------------------------ */
+    --bg-light: #f4f6f9;        /* 页面背景：浅灰蓝 */
+    --card-light: #ffffff;      /* 卡片 / 输入框 / 按钮底：纯白 */
+    --text-light: #1f2937;      /* 正文：深炭蓝黑 */
+    --border-light: #dce1e7;    /* 边框：中性浅灰 */
+    --muted-light: #7a8694;     /* 次要文字：日期、小标签 */
+    --theme-light: #1f4e79;     /* 主题色：商务藏青 */
+    --theme-hover-light: #16324f; /* 主题色·悬停：比常态更深 */
+
+    /* ------------------------------------------------------------
+       2) 色板层 · 暗色
+       ------------------------------------------------------------ */
+    --bg-dark: #1f2937;         /* 页面背景：深炭蓝黑 */
+    --card-dark: #2e3a4c;       /* 卡片 / 输入框底：深蓝灰 */
+    --text-dark: #f4f6f9;       /* 正文：浅灰蓝 */
+    --border-dark: #3d4a5c;     /* 边框：比卡片略亮 */
+    --muted-dark: #9aa7b8;      /* 次要文字 */
+    --theme-dark: #7aa2ff;      /* 主题色：亮蓝，暗底上才看得清 */
+    --theme-hover-dark: #9ab6ff; /* 主题色·悬停：更亮一点 */
+
+    /* ------------------------------------------------------------
+       3) 语义层（默认指向亮色板）
+       组件里只写 var(--bg) 这种，不写 var(--bg-light)。
+       这样 body 加 .dark 后，同一句样式自动换成暗色，无需重复定义。
+       ⚠ --card 这里是 72% 半透明，配合 .card 的 backdrop-filter 形成毛玻璃。
+       ------------------------------------------------------------ */
+    --bg: var(--bg-light);
+    --card: color-mix(in srgb, var(--card-light) 72%, transparent);
+    --text: var(--text-light);
+    --border: var(--border-light);
+    --muted: var(--muted-light);
+    --theme: var(--theme-light);
+    --theme-hover: var(--theme-hover-light);
+
+    /* ------------------------------------------------------------
+       4) 状态色
+       表示成功/失败/警告，语义固定，不随亮暗主题变化。
+       当前导航页未使用，保留给以后做提示、表单校验的页面。
+       ------------------------------------------------------------ */
+    --success: #2E8B57;
+    --fail: #DC143C;
+    --warn: #FFD700;
+
+    /* ------------------------------------------------------------
+       5) 字体
+       -apple-system / SF Pro Text：macOS 与 iOS 系统字体
+       PingFang SC：中文苹方；Segoe UI：Windows 兜底；sans-serif：最后兜底
+       ------------------------------------------------------------ */
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+
+    /* ------------------------------------------------------------
+       6) 字号（五级）
+       想让全站文字整体变大/变小，等比例调这几个值即可。
+       当前页面用到：--fs-2xl(h1)、--fs-xl(h2)、--fs-m(正文/输入框/按钮)、
+       --fs-s(副标题/链接)。--fs-l 只服务 h3，当前页面没有 h3，属预留。
+       ------------------------------------------------------------ */
+    --fs-2xl: 24px; /* 一级标题 h1：页头问候语 */
+    --fs-xl: 20px;  /* 二级标题 h2：书签分类名 */
+    --fs-l: 18px;   /* 三级标题 h3：当前未用 */
+    --fs-m: 16px;   /* 正文、输入框、按钮 */
+    --fs-s: 13px;   /* 小字：副标题、链接、标签 */
+
+    /* ------------------------------------------------------------
+       7) 间距
+       main 用 --space-m 控制卡片之间的缝隙；
+       body 左右用 --space-m、上下用 --space-l 控制页面留白。
+       ------------------------------------------------------------ */
+    --space-s: 8px;  /* 紧凑：标题下边距、按钮组间距 */
+    --space-m: 16px; /* 常规：卡片内边距、网格间距 */
+    --space-l: 24px; /* 宽松：页面外边距 */
+
+    /* ------------------------------------------------------------
+       8) 圆角
+       卡片、输入框、按钮共用。当前值 20px 偏胶囊感；
+       导航页里的 .link 单独用了更小的 12px，两者不冲突。
+       ------------------------------------------------------------ */
+    --radius: 20px;
+
+    /* ------------------------------------------------------------
+       9) 其它
+       --content-width：main 的最大宽度，页面居中且不无限拉宽
+       --transition：过渡动画。注意 all 会监听所有属性变化，
+                     若遇到性能问题可收窄为几项常用属性。
+       ------------------------------------------------------------ */
+    --content-width: 1000px;
+    --transition: all 0.2s ease;
+}
+
+/* ============================================================
+   主题切换开关
+
+   给 html 加上 .dark，语义层 7 个变量整体改指向暗色板
+   （其中 --card 为 62% 半透明，配合 .card 的 backdrop-filter 形成毛玻璃）。
+   这是全站唯一的主题入口：JS 只管加/去掉 class，不直接改颜色。
+   例：document.documentElement.classList.add('dark')
+   ============================================================ */
+html.dark {
+    --bg: var(--bg-dark);
+    --card: color-mix(in srgb, var(--card-dark) 62%, transparent);
+    --text: var(--text-dark);
+    --border: var(--border-dark);
+    --muted: var(--muted-dark);
+    --theme: var(--theme-dark);
+    --theme-hover: var(--theme-hover-dark);
+}
+
+/* ============================================================
+   基础重置
+   * 统一盒模型：给元素设宽度时把 padding/border 算进去，不会撑破布局
+   清掉浏览器默认 margin/padding，避免各浏览器表现不一致
+   ============================================================ */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* 页面骨架：字体、配色、最小高度撑满一屏、四周留白 */
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: var(--fs-m);
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: var(--space-l) var(--space-m);
+}
+
+/* 内容容器：水平居中 + 限宽 + 纵向排列
+   子元素之间的间距由 gap 统一给出，不必再给每个子元素写 margin
+   用法：<main> ...内容... </main> */
+main {
+    max-width: var(--content-width);
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-m);
+}
+
+/* ============================================================
+   标题
+   三级标题样式相同，只有字号不同。当前页面用到 h1 和 h2。
+   ============================================================ */
+h1 {
+    font-size: var(--fs-2xl);
+    font-weight: 600;
+    margin-bottom: var(--space-s);
+}
+
+h2 {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+    margin-bottom: var(--space-s);
+}
+
+h3 {
+    font-size: var(--fs-l);
+    font-weight: 600;
+    margin-bottom: var(--space-s);
+}
+
+/* 小标签：放在输入框上方说明用途
+   用法：<div class="label">用户名</div>
+   ⚠ 当前导航页没有使用（搜索区的 label 已删除），预留给表单页面 */
+.label {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+/* ============================================================
+   卡片（全站默认毛玻璃）
+   半透明背景来自 --card（亮 72% / 暗 62%），再加 backdrop-filter 虚化背后内容。
+   想调毛玻璃：改 :root / html.dark 里 --card 的 color-mix 比例，
+   或改下面 .card 的 blur 数值。
+   用法：<div class="card"> 内容 </div>
+   ============================================================ */
+.card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: var(--space-m);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+}
+
+/* 毛玻璃的边框与阴影：亮暗各一套，让玻璃层次更清楚 */
+html:not(.dark) .card {
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+html.dark .card {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+/* ============================================================
+   表单控件
+   input / textarea / select 共用一套基础样式，保持视觉统一。
+   当前导航页只用到 input（搜索框），另两个是预留。
+   ⚠ 背景用 var(--card)，所以卡片改半透明时输入框也会跟着半透明。
+   ============================================================ */
+input,
+textarea,
+select {
+    width: 100%;               /* 默认占满父容器；想短一点在外层限制宽度 */
+    font-family: var(--font);
+    font-size: var(--fs-m);
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    outline: none;             /* 去掉浏览器默认描边，改用下面的 :focus 样式 */
+    transition: var(--transition);
+}
+
+/* 聚焦反馈：主题色边框 + 同色光晕
+   color-mix 让光晕自动跟随主题色，避免写死成 iOS 蓝后在暗色下刺眼 */
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--theme);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme) 18%, transparent);
+}
+
+/* 多行文本：默认高度 + 只允许纵向拉伸（防止拉宽破坏布局）
+   line-height 继承自 body 的 1.5，无需重复声明 */
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+/* 下拉框：鼠标手势提示可点击 */
+select {
+    cursor: pointer;
+}
+
+/* ============================================================
+   按钮
+   两种形态：
+     · 默认（实心）：主操作，主题色底 + 白字
+     · .btn-plain（描边）：次操作，卡片底 + 主题色字
+   再加 .btn-inline 可让按钮按内容宽度显示，不占满整行。
+   ============================================================ */
+button,
+.btn {
+    width: 100%;
+    font-family: var(--font);
+    font-size: var(--fs-m);
+    font-weight: 500;
+    color: #fff;
+    background: var(--theme);
+    border: none;
+    border-radius: var(--radius);
+    padding: 13px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+/* 悬停：颜色加深/变亮，具体由 --theme-hover 按主题决定 */
+button:hover,
+.btn:hover {
+    background: var(--theme-hover);
+}
+
+/* 按下：轻微缩小，给出点击反馈 */
+button:active,
+.btn:active {
+    transform: scale(0.98);
+}
+
+/* 描边按钮：导航页的「切换壁纸 / 夜间 / 清空」用的就是这一种
+   用法：<button class="btn-plain">取消</button> */
+button.btn-plain,
+.btn.btn-plain {
+    color: var(--theme);
+    background: var(--card);
+    border: 1px solid var(--border);
+}
+
+button.btn-plain:hover,
+.btn.btn-plain:hover {
+    background: var(--bg);
+}
+
+/* 禁用态：壁纸清单为空时按钮会被设为 disabled */
+button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* 行内按钮：宽度由内容决定，用于并排的小按钮
+   用法：<button class="btn-inline">短按钮</button> */
+.btn-inline {
+    width: auto;
+    padding: 10px 20px;
+}
+
+/* 按钮组：横排 + 间距，页头的壁纸/主题按钮用的就是它
+   用法：<div class="actions"> <button>...</button> <button>...</button> </div> */
+.actions {
+    display: flex;
+    gap: var(--space-s);
+}

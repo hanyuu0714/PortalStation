@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>导航</title>
+
+    <!-- 轻量门禁：未登录直接回登录页；登录成功后带 ?auth=1 跳回 -->
+    <script>
+        if (new URLSearchParams(location.search).get('auth') !== '1') {
+            location.replace('login.html');
+        }
+    </script>
+
+    <!-- 首屏主题：在 body 渲染前定好暗色，避免白闪 -->
+    <script src="setting.js"></script>
+    <script>
+        const initialStyle = (window.NAV_SETTING || {}).style;
+        if (initialStyle === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+        }
+    </script>
+
+    <link rel="stylesheet" href="style-base.css">
+    <style>
+        /* 通用样式（配色、卡片毛玻璃、按钮组等）都在 style-base.css，这里只放本页专属布局 */
+
+        /* 页头 */
+        .header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: var(--space-m);
+            flex-wrap: wrap;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: var(--fs-s);
+        }
+
+        /* 搜索 */
+        .search {
+            display: flex;
+            gap: var(--space-s);
+        }
+
+        .search input {
+            flex: 1;
+        }
+
+        /* 书签：自适应网格 */
+        #bookmarks {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: var(--space-m);
+        }
+
+        .links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .link {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: var(--fs-s);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+
+        .link:hover {
+            color: var(--theme);
+            border-color: var(--theme);
+        }
+
+    </style>
+</head>
+
+<body>
+    <main>
+        <header class="card header">
+            <div>
+                <h1 id="greeting"></h1>
+                <div class="subtitle" id="date"></div>
+            </div>
+            <div class="actions">
+                <button id="wallpaperBtn" class="btn btn-plain btn-inline" disabled>🖼️ 切换壁纸</button>
+                <button id="themeBtn" class="btn btn-plain btn-inline">🌙 夜间</button>
+            </div>
+        </header>
+
+        <section class="card">
+            <div class="actions">
+                <button id="docsBtn" class="btn btn-plain btn-inline">📄 文档浏览</button>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="search">
+                <input id="search" type="text" placeholder="输入关键词，回车搜索" autocomplete="off">
+                <button id="clear" class="btn btn-plain btn-inline">清空</button>
+            </div>
+        </section>
+
+        <div id="bookmarks"></div>
+    </main>
+
+    <!-- 数据与设置：本地双击可直接加载，无需服务器 -->
+    <script src="data.js"></script>
+    <script src="storage/wallpaper.js"></script>
+    <script>
+        // 设置默认值（数据文件读不到时兜底）
+        const DEFAULT_SETTINGS = { style: 'light', name: 'Stranger' };
+        const settings = { ...DEFAULT_SETTINGS, ...(window.NAV_SETTING || {}) };
+        const data = window.NAV_DATA || { bookmark: [] };
+
+        function applyTheme(style) {
+            const dark = style === 'dark';
+            document.documentElement.classList.toggle('dark', dark);
+            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+            document.getElementById('themeBtn').textContent = dark ? '☀️ 日间' : '🌙 夜间';
+        }
+
+        // ---------- 页头：问候语 + 日期 ----------
+        function renderHeader() {
+            const now = new Date();
+            const h = now.getHours();
+            const greet = h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上';
+            document.getElementById('greeting').textContent = `${greet}好，${settings.name}`;
+
+            const week = '日一二三四五六'[now.getDay()];
+            const hh = String(h).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('date').textContent =
+                `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 周${week} ${hh}:${mm}`;
+        }
+
+        // 对齐到下一个整分钟更新，避免固定间隔带来的滞后或冗余刷新
+        function scheduleHeaderUpdate() {
+            const now = new Date();
+            const ms = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
+            setTimeout(() => {
+                renderHeader();
+                scheduleHeaderUpdate();
+            }, ms);
+        }
+
+        function renderBookmarks(groups) {
+            document.getElementById('bookmarks').innerHTML = groups.map(group => {
+                const links = (group.links || [])
+                    .map(link => `<a class="link" href="${link.url}" target="_blank" rel="noopener">${link.name}</a>`)
+                    .join('');
+                return `<section class="card">
+                            <h2>${group.category}</h2>
+                            <div class="links">${links}</div>
+                        </section>`;
+            }).join('');
+        }
+
+        // ---------- 搜索 ----------
+        const searchInput = document.getElementById('search');
+        searchInput.addEventListener('keydown', e => {
+            const q = searchInput.value.trim();
+            if (e.key === 'Enter' && q) {
+                window.open('https://cn.bing.com/search?q=' + encodeURIComponent(q), '_blank');
+            }
+        });
+        document.getElementById('clear').addEventListener('click', () => {
+            searchInput.value = '';
+            searchInput.focus();
+        });
+
+        // ---------- 启动 ----------
+        applyTheme(settings.style);
+        document.title = `${settings.name} · 导航页`;
+        renderHeader();
+        scheduleHeaderUpdate();
+        renderBookmarks(data.bookmark || []);
+
+        // ---------- 壁纸 ----------
+        // file:// 下无法列出文件夹内容，所以逐张探测清单里的图片是否存在
+        function probeImage(src) {
+            return new Promise(resolve => {
+                const img = new Image();
+                img.onload = () => resolve(src);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        const wallpaperBtn = document.getElementById('wallpaperBtn');
+        (async () => {
+            const candidates = window.NAV_WALLPAPERS || [];
+            const available = (await Promise.all(candidates.map(probeImage))).filter(Boolean);
+            if (!available.length) return; // 文件夹空 / 图片都读不到：按钮保持禁用
+
+            wallpaperBtn.disabled = false;
+            let current = '';
+            wallpaperBtn.addEventListener('click', () => {
+                const pool = available.filter(src => src !== current);
+                if (!pool.length) return; // 只有一张图时无需重复切换
+                current = pool[Math.floor(Math.random() * pool.length)];
+                document.body.style.backgroundImage = `url("${current}")`;
+                document.body.style.backgroundSize = 'cover';
+                document.body.style.backgroundPosition = 'center';
+                document.body.style.backgroundRepeat = 'no-repeat';
+                document.body.style.backgroundAttachment = 'fixed';
+            });
+        })();
+
+        // 文档浏览：新标签页打开
+        document.getElementById('docsBtn').addEventListener('click', () => {
+            window.open('docs.html', '_blank');
+        });
+
+        // 主题按钮只切换当前页面显示；设置以 setting.js 为准，不写回文件
+        let dark = settings.style === 'dark';
+        document.getElementById('themeBtn').addEventListener('click', () => {
+            dark = !dark;
+            applyTheme(dark ? 'dark' : 'light');
+        });
+    </script>
+</body>
+
+</html>
